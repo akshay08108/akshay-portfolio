@@ -1,115 +1,134 @@
 const root = document.documentElement;
-const body = document.body;
-const header = document.querySelector("[data-header]");
-const menuToggle = document.querySelector(".menu-toggle");
-const nav = document.querySelector(".site-nav");
-const navLinks = [...document.querySelectorAll("[data-nav-link]")];
-const revealItems = [...document.querySelectorAll("[data-reveal]")];
-const heroLines = [...document.querySelectorAll("[data-hero-line]")];
-const sections = [...document.querySelectorAll("[data-section]")];
-const parallaxItems = [...document.querySelectorAll("[data-parallax]")];
-const tiltItems = [...document.querySelectorAll("[data-tilt]")];
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const header = document.querySelector(".site-header");
+const hero = document.querySelector(".hero");
+const menu = document.querySelector("#primary-nav");
+const menuButton = document.querySelector(".nav-toggle");
+const navLinks = [...menu.querySelectorAll("a")];
+const navTargets = navLinks.map((link) => document.querySelector(link.hash));
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const narrowLayout = window.matchMedia("(max-width: 46rem)");
 
 document.querySelector("[data-year]").textContent = new Date().getFullYear();
-revealItems.forEach((item) => item.style.setProperty("--delay", `${item.dataset.delay || 0}ms`));
+root.classList.add("enhanced");
 
-requestAnimationFrame(() => {
-  heroLines.forEach((line) => line.classList.add("is-visible"));
-});
+if ("IntersectionObserver" in window && !reducedMotion.matches) {
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("is-visible");
+      observer.unobserve(entry.target);
+    }
+  }, { threshold: 0.08 });
 
-if (reduceMotion.matches) {
-  revealItems.forEach((item) => item.classList.add("is-visible"));
-} else {
-  const revealObserver = new IntersectionObserver(
-    (entries, observer) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-visible");
-        observer.unobserve(entry.target);
-      });
-    },
-    { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
-  );
-  revealItems.forEach((item) => revealObserver.observe(item));
+  for (const item of document.querySelectorAll("[data-reveal]")) {
+    // Only prepare below-the-fold items, including on direct links to sections.
+    if (item.getBoundingClientRect().top >= innerHeight) observer.observe(item);
+    else item.classList.add("is-visible");
+  }
+  root.classList.add("motion");
 }
 
-const sectionObserver = new IntersectionObserver(
-  (entries) => {
-    const active = entries
-      .filter((entry) => entry.isIntersecting)
-      .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (!active) return;
-    navLinks.forEach((link) => {
-      link.classList.toggle("is-active", link.getAttribute("href") === `#${active.target.id}`);
-    });
-  },
-  { threshold: [0.15, 0.3, 0.55], rootMargin: "-20% 0px -55% 0px" },
-);
-sections.forEach((section) => sectionObserver.observe(section));
-
-let ticking = false;
+let scrollFrame = 0;
+let activeSection = -1;
 
 function updateScroll() {
-  const y = window.scrollY;
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  root.style.setProperty("--progress", max > 0 ? (y / max).toFixed(4) : 0);
-  header.classList.toggle("is-scrolled", y > 24);
+  scrollFrame = 0;
+  const maxScroll = root.scrollHeight - innerHeight;
+  const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+  const offset = header.offsetHeight + 100;
+  let nextSection = navTargets.findLastIndex((section) => section.getBoundingClientRect().top <= offset);
+  if (progress >= 0.995) nextSection = navTargets.length - 1;
 
-  if (!reduceMotion.matches) {
-    parallaxItems.forEach((item) => {
-      const rect = item.getBoundingClientRect();
-      const speed = Number(item.dataset.parallax || 0);
-      const offset = (rect.top + rect.height / 2 - window.innerHeight / 2) * speed;
-      item.style.transform = `translate3d(0, ${Math.max(-32, Math.min(32, offset)).toFixed(1)}px, 0)`;
-    });
+  root.style.setProperty("--scroll-progress", progress);
+  if (!reducedMotion.matches) {
+    const heroProgress = Math.min(1, Math.max(0, scrollY / hero.offsetHeight));
+    hero.style.setProperty("--hero-travel", `${heroProgress * 78}px`);
+    hero.style.setProperty("--hero-scale", 1 - heroProgress * 0.12);
   }
-  ticking = false;
+
+  if (nextSection !== activeSection) {
+    navLinks[activeSection]?.removeAttribute("aria-current");
+    navLinks[nextSection]?.setAttribute("aria-current", "location");
+    activeSection = nextSection;
+  }
 }
 
-function requestScroll() {
-  if (ticking) return;
-  ticking = true;
-  requestAnimationFrame(updateScroll);
+function requestScrollUpdate() {
+  if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScroll);
 }
 
-window.addEventListener("scroll", requestScroll, { passive: true });
-window.addEventListener("resize", requestScroll);
-updateScroll();
+window.addEventListener("scroll", requestScrollUpdate, { passive: true });
+window.addEventListener("resize", requestScrollUpdate);
+reducedMotion.addEventListener("change", requestScrollUpdate);
+requestScrollUpdate();
 
-function closeMenu() {
-  menuToggle.setAttribute("aria-expanded", "false");
-  nav.classList.remove("is-open");
-  body.classList.remove("nav-open");
+function setMenuOpen(open) {
+  menuButton.setAttribute("aria-expanded", String(open));
+  menu.classList.toggle("is-open", open);
 }
 
-menuToggle.addEventListener("click", () => {
-  const open = menuToggle.getAttribute("aria-expanded") === "true";
-  menuToggle.setAttribute("aria-expanded", String(!open));
-  nav.classList.toggle("is-open", !open);
-  body.classList.toggle("nav-open", !open);
+menuButton.addEventListener("click", () => {
+  setMenuOpen(menuButton.getAttribute("aria-expanded") !== "true");
 });
-
-navLinks.forEach((link) => link.addEventListener("click", closeMenu));
-document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeMenu(); });
-
-if (!reduceMotion.matches && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-  window.addEventListener("pointermove", (event) => {
-    root.style.setProperty("--pointer-x", `${event.clientX}px`);
-    root.style.setProperty("--pointer-y", `${event.clientY}px`);
-  }, { passive: true });
-
-  tiltItems.forEach((item) => {
-    item.addEventListener("pointermove", (event) => {
-      const rect = item.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width - 0.5;
-      const y = (event.clientY - rect.top) / rect.height - 0.5;
-      item.style.setProperty("--tilt-x", `${(-y * 3).toFixed(2)}deg`);
-      item.style.setProperty("--tilt-y", `${(x * 3).toFixed(2)}deg`);
-    });
-    item.addEventListener("pointerleave", () => {
-      item.style.setProperty("--tilt-x", "0deg");
-      item.style.setProperty("--tilt-y", "0deg");
-    });
+for (const link of navLinks) {
+  link.addEventListener("click", () => {
+    if (!narrowLayout.matches) return;
+    const section = document.querySelector(link.hash);
+    section.tabIndex = -1;
+    section.focus({ preventScroll: true });
+    setMenuOpen(false);
   });
 }
+narrowLayout.addEventListener("change", () => setMenuOpen(false));
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || menuButton.getAttribute("aria-expanded") !== "true") return;
+  setMenuOpen(false);
+  menuButton.focus();
+});
+
+const tabList = document.querySelector("[data-role-tabs]");
+const panels = [...document.querySelectorAll("[data-role]")];
+const tabs = panels.map((panel) => {
+  const tab = document.createElement("button");
+  tab.type = "button";
+  tab.id = `${panel.id}-tab`;
+  tab.textContent = panel.dataset.role;
+  tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-controls", panel.id);
+  panel.setAttribute("role", "tabpanel");
+  panel.setAttribute("aria-labelledby", tab.id);
+  panel.tabIndex = 0;
+  return tab;
+});
+
+function selectRole(index) {
+  tabs.forEach((tab, tabIndex) => {
+    const selected = index === tabIndex;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    panels[tabIndex].hidden = !selected;
+  });
+}
+
+tabList.setAttribute("role", "tablist");
+tabList.setAttribute("aria-labelledby", "partx-roles-title");
+tabList.append(...tabs);
+selectRole(0);
+tabList.hidden = false;
+
+tabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => selectRole(index));
+  tab.addEventListener("keydown", (event) => {
+    let nextIndex;
+    switch (event.key) {
+      case "ArrowLeft": nextIndex = (index + tabs.length - 1) % tabs.length; break;
+      case "ArrowRight": nextIndex = (index + 1) % tabs.length; break;
+      case "Home": nextIndex = 0; break;
+      case "End": nextIndex = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    selectRole(nextIndex);
+    tabs[nextIndex].focus();
+  });
+});
