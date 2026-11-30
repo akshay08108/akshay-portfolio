@@ -1,11 +1,12 @@
 # Akshay Kumar Singh Kamalesh - Portfolio
 
-A modern, responsive portfolio focused on risk, compliance, operations, and data analysis.
+A modern, responsive portfolio focused on operations, data, risk and compliance, with PartX as the flagship product case study.
 
 ## Features
 
-- Emerald and ivory editorial design
-- Scroll-driven reveal, parallax, timeline, and progress animations
+- Contemporary emerald-and-ivory product design
+- Scroll-driven reveal, parallax, tilt, ticker, orbit, and progress animations
+- Dedicated PartX product-system case study
 - Responsive desktop, tablet, and mobile layouts
 - Reduced-motion accessibility support
 - Downloadable résumé
