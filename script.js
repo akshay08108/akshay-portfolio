@@ -7,6 +7,7 @@ const navTargets = navLinks.map((link) => document.querySelector(link.hash));
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const narrowLayout = window.matchMedia("(max-width: 46rem)");
 const opening = document.querySelector(".opening");
+const hero = document.querySelector("#home");
 const heroVisual = document.querySelector(".hero-visual");
 const ring = document.querySelector(".ring-flight");
 const partxPreview = document.querySelector(".partx-preview");
@@ -16,36 +17,9 @@ const orbitScenes = [...document.querySelectorAll("[data-orbit-scene]")];
 document.querySelector("[data-year]").textContent = new Date().getFullYear();
 root.classList.add("enhanced");
 
-let revealObserver;
-
-function configureReveals() {
-  revealObserver?.disconnect();
-  if (!("IntersectionObserver" in window) || reducedMotion.matches) {
-    root.classList.remove("motion");
-    return;
-  }
-
-  revealObserver = new IntersectionObserver((entries, observer) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      entry.target.classList.add("is-visible");
-      observer.unobserve(entry.target);
-    }
-  }, { threshold: 0.08 });
-
-  for (const item of revealItems) {
-    if (item.classList.contains("is-visible")) continue;
-    // Only prepare below-the-fold items, including on direct links to sections.
-    if (item.getBoundingClientRect().top >= innerHeight) revealObserver.observe(item);
-    else item.classList.add("is-visible");
-  }
-  root.classList.add("motion");
-}
-
-configureReveals();
-
 let scrollFrame = 0;
 let activeSection = -1;
+const revealPositions = new WeakMap();
 
 function clampProgress(value) {
   return Math.max(0, Math.min(1, value));
@@ -58,6 +32,44 @@ function smoothBetween(start, end, value) {
 
 function mix(start, end, progress) {
   return start + (end - start) * progress;
+}
+
+function layoutBounds(element) {
+  // Use layout coordinates so an animated transform cannot feed back into its own timing.
+  let top = -scrollY;
+  for (let node = element; node; node = node.offsetParent) {
+    top += node.offsetTop + (node.offsetParent?.clientTop ?? 0);
+  }
+  return { top, height: element.offsetHeight };
+}
+
+function measureReveals(navigationHeight) {
+  return Array.from(revealItems, (element) => {
+    const { top, height } = layoutBounds(element);
+    const distance = Math.min(innerHeight * 0.28, Math.max(64, height * 0.38));
+    const fromBottom = smoothBetween(0, distance, innerHeight - top);
+    const fromTop = smoothBetween(0, distance, top + height - navigationHeight);
+    const progress = Math.min(fromBottom, fromTop);
+    const shift = (1 - progress) * (fromBottom <= fromTop ? 1 : -1);
+    return { element, progress: progress.toFixed(3), shift: shift.toFixed(3) };
+  });
+}
+
+function renderReveals(frames, heroProgress) {
+  if (heroProgress === null) {
+    root.classList.remove("motion");
+    return;
+  }
+
+  for (const { element, progress, shift } of frames) {
+    const previous = revealPositions.get(element);
+    if (previous?.progress === progress && previous.shift === shift) continue;
+    element.style.setProperty("--reveal-progress", progress);
+    element.style.setProperty("--reveal-shift", shift);
+    revealPositions.set(element, { progress, shift });
+  }
+  hero.style.setProperty("--hero-reveal", heroProgress.toFixed(3));
+  root.classList.add("motion");
 }
 
 function measureRingFlight() {
@@ -109,7 +121,7 @@ function measureOrbitScenes() {
   if (reducedMotion.matches) return [];
 
   return orbitScenes.map((scene) => {
-    const { top, height } = scene.getBoundingClientRect();
+    const { top, height } = layoutBounds(scene);
     const travel = innerHeight * 0.73 + Math.min(height, innerHeight) * 0.42;
     const progress = clampProgress((innerHeight * 0.96 - top) / Math.max(1, travel));
     return { scene, progress };
@@ -129,15 +141,23 @@ function updateScroll() {
   scrollFrame = 0;
   const maxScroll = root.scrollHeight - innerHeight;
   const progress = maxScroll > 0 ? clampProgress(scrollY / maxScroll) : 0;
-  const offset = header.offsetHeight + 100;
+  const navigationHeight = header.offsetHeight;
+  const offset = navigationHeight + 100;
   let nextSection = navTargets.findLastIndex((section) => section.getBoundingClientRect().top <= offset);
   if (progress >= 0.995) nextSection = navTargets.length - 1;
 
   const flight = measureRingFlight();
   const scenes = measureOrbitScenes();
+  const motionEnabled = !reducedMotion.matches;
+  const reveals = motionEnabled ? measureReveals(navigationHeight) : [];
+  const heroHeight = Math.max(1, hero.offsetHeight);
+  const heroProgress = motionEnabled
+    ? 1 - smoothBetween(heroHeight * 0.12, heroHeight * 0.72, scrollY)
+    : null;
   root.style.setProperty("--scroll-progress", progress);
   renderRingFlight(flight);
   renderOrbitScenes(scenes);
+  renderReveals(reveals, heroProgress);
 
   if (nextSection !== activeSection) {
     navLinks[activeSection]?.removeAttribute("aria-current");
@@ -152,10 +172,7 @@ function requestScrollUpdate() {
 
 window.addEventListener("scroll", requestScrollUpdate, { passive: true });
 window.addEventListener("resize", requestScrollUpdate);
-reducedMotion.addEventListener("change", () => {
-  configureReveals();
-  requestScrollUpdate();
-});
+reducedMotion.addEventListener("change", requestScrollUpdate);
 if ("ResizeObserver" in window && opening) {
   const stageObserver = new ResizeObserver(requestScrollUpdate);
   stageObserver.observe(opening);
