@@ -5,7 +5,7 @@ A modern, responsive portfolio focused on operations, data, risk and compliance,
 ## Features
 
 - Charcoal and emerald palette with original hero artwork
-- Scroll reveals, hero parallax and a reading progress indicator
+- A scroll-driven ring transition into PartX, elevated project and portrait reveals, and a reading progress indicator
 - Live PartX case study with a storefront screenshot and keyboard-accessible workflow tabs
 - Responsive desktop, tablet, and mobile layouts
 - Reduced-motion accessibility support

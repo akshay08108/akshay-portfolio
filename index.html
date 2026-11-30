@@ -25,6 +25,7 @@
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
         <nav class="site-nav" id="primary-nav" aria-label="Primary">
           <a href="#work">Work</a>
+          <a href="#about">About</a>
           <a href="#capabilities">Skills</a>
           <a href="#experience">Experience</a>
           <a href="#contact">Contact</a>
@@ -33,12 +34,18 @@
       </div>
     </header>
 
-    <main id="main-content" tabindex="-1">
+    <main class="opening" id="main-content" tabindex="-1">
+      <div class="ring-flight" aria-hidden="true">
+        <img src="assets/emerald-loop.webp" alt="" width="1100" height="1100" decoding="async" />
+      </div>
       <section class="hero" id="home" aria-labelledby="hero-title">
         <div class="hero-inner shell">
           <div class="hero-copy">
             <p class="eyebrow hero-name">Akshay Kumar Singh Kamalesh</p>
-            <h1 id="hero-title">I build systems<br class="hero-break" /> <span>that work.</span></h1>
+            <h1 id="hero-title">
+              <span class="hero-heading-line"><span>I build systems</span></span>
+              <span class="hero-heading-line hero-heading-accent"><span>that work.</span></span>
+            </h1>
             <p class="hero-summary">I work across operations, data analysis and digital products, turning complex processes into clear, usable workflows.</p>
             <div class="actions">
               <a class="button button-primary" href="#work">Explore my work</a>
@@ -77,7 +84,7 @@
               </div>
             </div>
 
-            <div class="partx-preview" data-reveal>
+            <div class="partx-preview">
               <figure class="storefront">
                 <figcaption class="storefront-bar">
                   <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -140,6 +147,20 @@
               <ul class="tags"><li>Python</li><li>Signal analysis</li></ul>
             </div>
           </article>
+        </div>
+      </section>
+
+      <section class="section shell about" id="about" aria-labelledby="about-title">
+        <figure class="portrait-shot" data-reveal>
+          <div class="portrait-photo">
+            <img src="assets/akshay-portrait.webp" alt="Portrait of Akshay Kumar Singh Kamalesh wearing sunglasses and a denim jacket." width="1152" height="1435" loading="lazy" decoding="async" />
+          </div>
+        </figure>
+        <div class="about-copy" data-reveal>
+          <p class="eyebrow">About me</p>
+          <h2 id="about-title">Akshay Kumar Singh Kamalesh</h2>
+          <p>My background is in customer operations, logistics and computer science. I bring that mix to projects like PartX, where the work continues long after someone clicks “Place order.”</p>
+          <p class="about-location">Based in Hyderabad, India</p>
         </div>
       </section>
 
