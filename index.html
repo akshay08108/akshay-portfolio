@@ -12,8 +12,10 @@
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
     <script src="script.js" defer></script>
+    <script src="space.js" defer></script>
   </head>
   <body>
+    <canvas id="spacefield" aria-hidden="true"></canvas>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="reading-progress" aria-hidden="true"></div>
     <header class="site-header">
@@ -96,7 +98,7 @@
             </div>
           </div>
 
-          <div class="partx-roles" id="partx-details">
+          <div class="partx-roles" id="partx-details" data-orbit-scene>
             <h4 id="partx-roles-title">How PartX works</h4>
             <div class="role-tabs" data-role-tabs hidden></div>
             <div class="role-panels">
@@ -121,50 +123,63 @@
           </div>
         </article>
 
-        <h3 class="subheading" data-reveal>Academic projects</h3>
-        <div class="project-grid">
-          <article class="project-card" data-reveal>
-            <div class="project-art movie-art" aria-hidden="true"><span></span><span></span><span></span></div>
-            <div class="project-copy">
-              <h4>MovieFinder</h4>
-              <p>Movie search, discovery and saved favourites using React and the TMDB API.</p>
-              <ul class="tags"><li>React</li><li>TMDB API</li><li>OpenAI API</li></ul>
-            </div>
-          </article>
-          <article class="project-card" data-reveal>
-            <div class="project-art audio-art" aria-hidden="true"><div class="waveform"></div></div>
-            <div class="project-copy">
-              <h4>Audio Emotion Detection</h4>
-              <p>Classified emotions in audio using spectrograms and extracted audio features.</p>
-              <ul class="tags"><li>Python</li><li>CNN</li><li>MFCCs</li></ul>
-            </div>
-          </article>
-          <article class="project-card" data-reveal>
-            <div class="project-art signal-art" aria-hidden="true"><div class="signal-wave"></div></div>
-            <div class="project-copy">
-              <h4>Sleep Apnea Detection</h4>
-              <p>Explored patterns in physiological signals through preprocessing and deep learning.</p>
-              <ul class="tags"><li>Python</li><li>Signal analysis</li></ul>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section class="section shell about" id="about" aria-labelledby="about-title">
-        <figure class="portrait-shot" data-reveal>
-          <div class="portrait-photo">
-            <img src="assets/akshay-portrait.webp" alt="Portrait of Akshay Kumar Singh Kamalesh wearing sunglasses and a denim jacket." width="1152" height="1435" loading="lazy" decoding="async" />
+        <section class="project-deck" aria-labelledby="academic-title">
+          <div class="deck-heading" data-reveal>
+            <h3 id="academic-title">Academic projects</h3>
+            <button type="button" class="star-toggle" data-star-toggle hidden>Pause stars</button>
           </div>
-        </figure>
+          <div class="project-grid">
+            <article class="project-card" data-reveal data-orbit-scene>
+              <div class="project-art movie-art" aria-hidden="true">
+                <div class="poster-stack"><span></span><span></span><span></span></div>
+              </div>
+              <div class="project-copy">
+                <h4>MovieFinder</h4>
+                <p>Movie search, discovery and saved favourites using React and the TMDB API.</p>
+                <ul class="tags"><li>React</li><li>TMDB API</li><li>OpenAI API</li></ul>
+              </div>
+            </article>
+            <article class="project-card" data-reveal data-orbit-scene>
+              <div class="project-art audio-art" aria-hidden="true"><div class="waveform"></div></div>
+              <div class="project-copy">
+                <h4>Audio Emotion Detection</h4>
+                <p>Classified emotions in audio using spectrograms and extracted audio features.</p>
+                <ul class="tags"><li>Python</li><li>CNN</li><li>MFCCs</li></ul>
+              </div>
+            </article>
+            <article class="project-card" data-reveal data-orbit-scene>
+              <div class="project-art signal-art" aria-hidden="true"><div class="signal-wave"></div></div>
+              <div class="project-copy">
+                <h4>Sleep Apnea Detection</h4>
+                <p>Explored patterns in physiological signals through preprocessing and deep learning.</p>
+                <ul class="tags"><li>Python</li><li>Signal analysis</li></ul>
+              </div>
+            </article>
+          </div>
+        </section>
+      </section>
+
+      <section class="section shell about" id="about" aria-labelledby="about-title" data-orbit-scene>
+        <div class="profile-horizon" aria-hidden="true">
+          <img src="assets/planet-horizon.webp" alt="" width="1536" height="1024" loading="lazy" decoding="async" />
+        </div>
         <div class="about-copy" data-reveal>
-          <p class="eyebrow">About me</p>
+          <p class="eyebrow">Profile</p>
           <h2 id="about-title">Akshay Kumar Singh Kamalesh</h2>
-          <p>My background is in customer operations, logistics and computer science. I bring that mix to projects like PartX, where the work continues long after someone clicks “Place order.”</p>
-          <p class="about-location">Based in Hyderabad, India</p>
+          <p>My background is in customer operations, logistics and computer science. I bring all three to projects like PartX, where the work continues long after someone places an order.</p>
+          <p class="about-location"><i class="status-dot" aria-hidden="true"></i> Hyderabad, India</p>
+        </div>
+        <div class="profile-plane">
+          <div class="profile-orbit" aria-hidden="true"></div>
+          <figure class="portrait-shot" data-reveal>
+            <div class="portrait-photo">
+              <img src="assets/akshay-portrait.webp" alt="Portrait of Akshay Kumar Singh Kamalesh wearing sunglasses and a denim jacket." width="1152" height="1435" loading="lazy" decoding="async" />
+            </div>
+          </figure>
         </div>
       </section>
 
-      <section class="section shell skills" id="capabilities" aria-labelledby="skills-title">
+      <section class="section shell skills" id="capabilities" aria-labelledby="skills-title" data-orbit-scene>
         <div class="section-heading" data-reveal>
           <h2 id="skills-title">What I do</h2>
         </div>
@@ -176,7 +191,7 @@
         </div>
       </section>
 
-      <section class="section shell experience" id="experience" aria-labelledby="experience-title">
+      <section class="section shell experience" id="experience" aria-labelledby="experience-title" data-orbit-scene>
         <div class="section-heading" data-reveal><h2 id="experience-title">Experience</h2></div>
         <div class="experience-list">
           <article class="job" data-reveal>
@@ -196,7 +211,7 @@
         </div>
       </section>
 
-      <section class="contact shell section" id="contact" aria-labelledby="contact-title">
+      <section class="contact shell section" id="contact" aria-labelledby="contact-title" data-orbit-scene>
         <div class="contact-panel" data-reveal>
           <div><h2 id="contact-title">Let’s talk.</h2><a class="contact-email" href="mailto:akshaysinghkam@gmail.com">akshaysinghkam@gmail.com</a></div>
           <div class="actions">

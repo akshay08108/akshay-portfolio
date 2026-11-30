@@ -11,6 +11,7 @@ const heroVisual = document.querySelector(".hero-visual");
 const ring = document.querySelector(".ring-flight");
 const partxPreview = document.querySelector(".partx-preview");
 const revealItems = document.querySelectorAll("[data-reveal]");
+const orbitScenes = [...document.querySelectorAll("[data-orbit-scene]")];
 
 document.querySelector("[data-year]").textContent = new Date().getFullYear();
 root.classList.add("enhanced");
@@ -104,6 +105,26 @@ function renderRingFlight(frame) {
   root.classList.toggle("cinema", Boolean(frame));
 }
 
+function measureOrbitScenes() {
+  if (reducedMotion.matches) return [];
+
+  return orbitScenes.map((scene) => {
+    const { top, height } = scene.getBoundingClientRect();
+    const travel = innerHeight * 0.73 + Math.min(height, innerHeight) * 0.42;
+    const progress = clampProgress((innerHeight * 0.96 - top) / Math.max(1, travel));
+    return { scene, progress };
+  });
+}
+
+function renderOrbitScenes(frames) {
+  root.classList.toggle("orbit-motion", frames.length > 0);
+  for (const { scene, progress } of frames) {
+    scene.style.setProperty("--orbit-progress", progress.toFixed(3));
+    scene.style.setProperty("--orbit-drift", `${((0.5 - progress) * 72).toFixed(1)}px`);
+    scene.style.setProperty("--orbit-line", smoothBetween(0.16, 0.91, progress).toFixed(3));
+  }
+}
+
 function updateScroll() {
   scrollFrame = 0;
   const maxScroll = root.scrollHeight - innerHeight;
@@ -113,8 +134,10 @@ function updateScroll() {
   if (progress >= 0.995) nextSection = navTargets.length - 1;
 
   const flight = measureRingFlight();
+  const scenes = measureOrbitScenes();
   root.style.setProperty("--scroll-progress", progress);
   renderRingFlight(flight);
+  renderOrbitScenes(scenes);
 
   if (nextSection !== activeSection) {
     navLinks[activeSection]?.removeAttribute("aria-current");
