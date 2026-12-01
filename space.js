@@ -8,16 +8,22 @@
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const colors = ["#ccdcd3", "#c2e7d7", "#ead1ac"];
   const depths = [0.035, 0.09, 0.175];
-  const frameDelay = 1000 / 27;
+  const idleDelay = 1000 / 24;
+  const scrollSettleTime = 170;
   const tau = Math.PI * 2;
   const field = [];
   let width;
   let height;
   let heroBottom;
   let scrollPosition = window.scrollY;
+  let paintedScroll = scrollPosition;
+  let ambientTime = 0;
+  let lastPaint = performance.now();
+  let activeUntil = 0;
+  let trailSpeed = 0;
   let timer = 0;
   let frame = 0;
-  let pausedScene;
+  let pausedPosition = null;
 
   function populateField() {
     let seed = 118347;
@@ -52,10 +58,10 @@
     return ((position % span) + span) % span;
   }
 
-  function draw(timestamp = 0) {
+  function draw() {
     const still = motion.matches;
-    const seconds = still ? 0 : (pausedScene?.timestamp ?? timestamp) / 1000;
-    const camera = still ? 0 : (pausedScene?.scrollPosition ?? scrollPosition);
+    const seconds = still ? 0 : ambientTime / 1000;
+    const camera = still ? 0 : (pausedPosition ?? scrollPosition);
     const onset = Math.max(0, heroBottom - height * 0.78);
     const blend = Math.min(1, Math.max(0, (camera - onset) / (height * 0.64)));
     const strength = still ? 0.49 : 0.27 + blend * 0.64;
@@ -75,6 +81,17 @@
       context.arc(x, y, star.radius, 0, tau);
       context.fill();
 
+      if (star.depth === depths[2] && Math.abs(trailSpeed) > 0.12) {
+        const trailLength = trailSpeed * star.depth * 12;
+        context.strokeStyle = star.color;
+        context.globalAlpha = alpha * Math.min(0.36, Math.abs(trailSpeed) * 0.095);
+        context.lineWidth = 0.7;
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(x, y + trailLength);
+        context.stroke();
+      }
+
       if (star.bright) {
         const ray = 2.1 + Math.max(0, wave) * 1.3;
         context.strokeStyle = star.color;
@@ -91,16 +108,37 @@
     context.globalAlpha = 1;
   }
 
-  function queueFrame() {
-    if (motion.matches || pausedScene || document.hidden || timer || frame) return;
+  function animationAllowed() {
+    return !motion.matches && pausedPosition === null && !document.hidden;
+  }
+
+  function tick(timestamp) {
+    frame = 0;
+    if (!animationAllowed()) return;
+    const duration = Math.max(1, Math.min(90, timestamp - lastPaint));
+    const speed = Math.max(-3.8, Math.min(3.8, (scrollPosition - paintedScroll) / duration));
+    if (speed * trailSpeed < 0) trailSpeed = 0;
+    trailSpeed += (speed - trailSpeed) * (1 - Math.exp(-duration / 38));
+    paintedScroll = scrollPosition;
+    lastPaint = timestamp;
+    ambientTime += duration;
+    draw();
+    queueFrame(timestamp < activeUntil);
+  }
+
+  function queueFrame(immediate = false) {
+    if (!animationAllowed() || frame) return;
+    if (immediate) {
+      window.clearTimeout(timer);
+      timer = 0;
+      frame = window.requestAnimationFrame(tick);
+      return;
+    }
+    if (timer) return;
     timer = window.setTimeout(() => {
       timer = 0;
-      frame = window.requestAnimationFrame((timestamp) => {
-        frame = 0;
-        draw(timestamp);
-        queueFrame();
-      });
-    }, frameDelay);
+      frame = window.requestAnimationFrame(tick);
+    }, idleDelay);
   }
 
   function stop() {
@@ -118,18 +156,22 @@
     canvas.height = Math.max(1, Math.round(height * density));
     context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     measureHero();
-    draw(performance.now());
+    draw();
   }
 
   function restart() {
     stop();
     if (toggle) {
       toggle.hidden = motion.matches;
-      toggle.textContent = pausedScene ? "Resume stars" : "Pause stars";
+      toggle.textContent = pausedPosition === null ? "Pause stars" : "Resume stars";
     }
     if (document.hidden) return;
     scrollPosition = window.scrollY;
-    draw(performance.now());
+    paintedScroll = scrollPosition;
+    lastPaint = performance.now();
+    activeUntil = 0;
+    trailSpeed = 0;
+    draw();
     queueFrame();
   }
 
@@ -137,11 +179,16 @@
   resize();
   restart();
   toggle?.addEventListener("click", () => {
-    pausedScene = pausedScene ? null : { timestamp: performance.now(), scrollPosition };
+    pausedPosition = pausedPosition === null ? paintedScroll : null;
     restart();
   });
   window.addEventListener("resize", resize, { passive: true });
-  window.addEventListener("scroll", () => { scrollPosition = window.scrollY; }, { passive: true });
+  window.addEventListener("scroll", () => {
+    if (scrollPosition === window.scrollY) return;
+    scrollPosition = window.scrollY;
+    activeUntil = performance.now() + scrollSettleTime;
+    queueFrame(true);
+  }, { passive: true });
   document.addEventListener("visibilitychange", restart);
   motion.addEventListener("change", restart);
   if (hero && "ResizeObserver" in window) new ResizeObserver(measureHero).observe(hero);

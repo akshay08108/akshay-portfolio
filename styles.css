@@ -243,6 +243,17 @@ button { font: inherit; }
 .live-status { margin-bottom: .85rem; color: var(--accent); font-size: .85rem; font-weight: 650; }
 .partx-lead { margin-block: .7rem .45rem; font-size: clamp(1.18rem, 1.9vw, 1.55rem); font-weight: 620; line-height: 1.25; letter-spacing: -.025em; }
 .partx-copy .actions { margin-top: 1.4rem; }
+.cinema .partx-preview { isolation: isolate; }
+.cinema .partx-preview::before {
+  position: absolute;
+  z-index: -1;
+  inset: -25% -18%;
+  background: radial-gradient(ellipse, #c0ffe358 0%, #45bc7c3d 24%, transparent 65%);
+  opacity: var(--handoff-flare, 0);
+  transform: scale(calc(.84 + var(--partx-cut, 1) * .26));
+  pointer-events: none;
+  content: "";
+}
 .storefront {
   position: relative;
   overflow: hidden;
@@ -255,14 +266,15 @@ button { font: inherit; }
   --cut-remaining: calc(1 - var(--partx-cut, 1));
   clip-path: inset(calc(var(--cut-remaining) * 47%) calc(var(--cut-remaining) * 9%) round .95rem);
   opacity: clamp(0, calc(var(--partx-cut, 1) * 1.5 - .12), 1);
-  transform: perspective(1000px) translateY(calc(var(--cut-remaining) * 30px))
+  transform: perspective(1000px) translate3d(0, calc(var(--cut-remaining) * 30px), 0)
     rotateX(calc(var(--cut-remaining) * 12deg)) scale(calc(1 - var(--cut-remaining) * .08));
 }
 .cinema .storefront::after {
   position: absolute;
   inset: 0;
   background: linear-gradient(175deg, #bcffdc3d 0%, transparent 61%);
-  opacity: max(0, calc(var(--cut-remaining) * 1.5));
+  opacity: var(--handoff-flare, 0);
+  transform: translate3d(0, calc(var(--partx-cut, 1) * 24% - 12%), 0);
   pointer-events: none;
   content: "";
 }
@@ -295,7 +307,26 @@ button { font: inherit; }
   content: "";
 }
 .partx-roles h4 { font-size: clamp(1.35rem, 2.4vw, 1.8rem); letter-spacing: -.035em; font-weight: 650; }
-.role-tabs { gap: .4rem; display: grid; grid-template-columns: repeat(4, 1fr); margin-block: 1.05rem; }
+.role-tabs {
+  --role-gap: .4rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--role-gap);
+  margin-block: 1.05rem;
+}
+.role-tabs::after {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc((100% - 3 * var(--role-gap)) / 4);
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #c5ffe0 50%, transparent)
+    center bottom .12rem / 76% 2px no-repeat;
+  transform: translateX(calc(var(--role-index, 0) * (100% + var(--role-gap))));
+  pointer-events: none;
+  content: "";
+}
+.motion .role-tabs::after { transition: transform 380ms cubic-bezier(.2, .72, .24, 1); }
 .role-tabs button {
   min-width: 0;
   min-height: 2.8rem;
@@ -310,6 +341,9 @@ button { font: inherit; }
 .role-tabs button:hover { color: var(--text); border-color: #5e8b73; }
 .role-tabs button:focus-visible { outline-offset: 2px; }
 .role-tabs [aria-selected="true"] { color: var(--accent); border-color: #568c70; background: #1c3328; font-weight: 700; }
+.motion .role-tabs button {
+  transition: color 200ms ease, background-color 260ms ease, border-color 260ms ease;
+}
 .role-panel { margin-block: .7rem; }
 .role-panel h5 { font-size: 1rem; }
 .role-panel p { color: var(--muted); }
@@ -413,17 +447,20 @@ button { font: inherit; }
 .audio-art { background: radial-gradient(ellipse at 50% 56%, #214439, #111d21 59%, #081110); }
 .signal-art { background: radial-gradient(ellipse at 46% 64%, #313b2c, #172820 54%, #0a130e); }
 .audio-art::after, .signal-art::after {
+  --beam: #acfbd2;
+  --beam-halo: #a4ffbe70;
   position: absolute;
-  top: 16%;
-  bottom: 16%;
-  left: 65%;
-  width: 1px;
-  background: linear-gradient(transparent, #acfbd2, transparent);
-  box-shadow: 0 0 1.25rem .14rem #a4ffbe54;
-  opacity: .58;
+  inset: 10% 0;
+  background: linear-gradient(90deg, transparent calc(50% - .7rem),
+    var(--beam-halo) calc(50% - 1px), var(--beam) 50%,
+    var(--beam-halo) calc(50% + 1px), transparent calc(50% + .7rem));
+  mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
+  opacity: .62;
+  transform: translateX(15%);
+  pointer-events: none;
   content: "";
 }
-.signal-art::after { background: linear-gradient(transparent, #f3ce98, transparent); box-shadow: 0 0 1.25rem .13rem #f4ce9470; }
+.signal-art::after { --beam: #f3ce98; --beam-halo: #f4ce9454; }
 .waveform {
   width: 70%;
   height: 65%;
@@ -445,6 +482,16 @@ button { font: inherit; }
 }
 .project-copy h4, .skills h3, .job h3, .education h3 { font-size: 1.16rem; line-height: 1.25; letter-spacing: -.02em; }
 .project-copy h4 { font-size: clamp(1.65rem, 3.2vw, 3rem); line-height: 1.05; letter-spacing: -.04em; }
+.project-copy::before {
+  width: 2.5rem;
+  height: 2px;
+  margin-bottom: .85rem;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #9af7c6, #94b8a24d);
+  transform-origin: left;
+  content: "";
+}
+.project-card:nth-child(2n) .project-copy::before { background: linear-gradient(90deg, #e1c18b, #94b8a24d); }
 .project-copy p { max-width: 38ch; }
 .project-copy p, .skills p, .job > p, .education p { color: var(--muted); }
 .project-copy p, .skills article p, .education p { margin-top: .45rem; }
@@ -487,6 +534,15 @@ button { font: inherit; }
   inset: .85rem;
   border: 1px solid #b5ffdc38;
   border-radius: inherit;
+  content: "";
+}
+.orbit-motion .profile-orbit::after {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 12px 9px at 50% 4px, #fff3ce 0 22%, #f5cf8f9e 38%, transparent 96%);
+  opacity: .8;
+  transform: rotate(calc(-105deg + var(--orbit-progress, .5) * 220deg));
   content: "";
 }
 .portrait-shot {
@@ -671,10 +727,29 @@ button { font: inherit; }
 }
 .motion .role-panel[role="tabpanel"]:not([hidden]) { animation: enter 410ms cubic-bezier(.2, .75, .28, 1) both; }
 .orbit-motion .partx-roles::before { transform: translateX(calc((var(--orbit-progress, .5) - .5) * 86%)); }
-.orbit-motion .poster-stack { transform: translateY(var(--orbit-drift, 0px)) rotateZ(calc((var(--orbit-progress, .5) - .5) * 15deg)); }
+.orbit-motion .project-art::before { transform: translate3d(0, calc(var(--orbit-drift, 0px) * -.32), 0) scale(1.05); }
+.orbit-motion .project-copy::before {
+  transform: scaleX(calc(.3 + var(--orbit-progress, .5) * 1.45));
+  opacity: calc(.35 + var(--orbit-progress, .5) * .65);
+}
+.orbit-motion .poster-stack { transform: translate3d(0, var(--orbit-drift, 0px), 0) rotateZ(calc((var(--orbit-progress, .5) - .5) * 15deg)); }
+.orbit-motion .movie-art span:first-child {
+  transform: translateX(calc((1 - var(--orbit-progress, .5)) * 22%))
+    rotateY(22deg) rotateZ(calc(-4deg - var(--orbit-progress, .5) * 11deg));
+}
+.orbit-motion .movie-art span:nth-child(2) {
+  transform: translateY(calc(-3% - var(--orbit-progress, .5) * 13%))
+    scale(calc(1.06 + var(--orbit-progress, .5) * .18));
+}
+.orbit-motion .movie-art span:last-child {
+  transform: translateX(calc((var(--orbit-progress, .5) - 1) * 22%))
+    rotateY(-22deg) rotateZ(calc(4deg + var(--orbit-progress, .5) * 11deg));
+}
 .orbit-motion .waveform { transform: scaleY(calc(.67 + var(--orbit-progress, .5) * .55)); }
 .orbit-motion .audio-art::after,
-.orbit-motion .signal-art::after { left: calc(4% + var(--orbit-progress, .65) * 92%); }
+.orbit-motion .signal-art::after {
+  transform: translate3d(calc((var(--orbit-progress, .65) - .5) * 92%), 0, 0);
+}
 .orbit-motion .signal-wave { transform: translateY(calc(var(--orbit-drift, 0px) * -.32)); }
 .orbit-motion .profile-horizon {
   transform: translateY(calc(var(--orbit-drift, 0px) * .6)) scale(1.10);
@@ -753,6 +828,14 @@ button { font: inherit; }
   .brand { gap: .5rem; font-size: .92rem; }
   .hero h1 { font-size: clamp(2.65rem, 10vw, 2.85rem); }
   .role-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .role-tabs::after {
+    width: calc((100% - var(--role-gap)) / 2);
+    height: calc((100% - var(--role-gap)) / 2);
+    transform: translate(
+      calc(var(--role-column, 0) * (100% + var(--role-gap))),
+      calc(var(--role-row, 0) * (100% + var(--role-gap)))
+    );
+  }
   .skills-grid, .education { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -764,7 +847,7 @@ button { font: inherit; }
   .cinema .hero-art { visibility: visible; }
   .cinema .ring-flight { display: none; }
   .cinema .storefront { opacity: 1; transform: none; clip-path: none; }
-  .cinema .storefront::after { display: none; }
+  .cinema .storefront::after, .cinema .partx-preview::before, .orbit-motion .profile-orbit::after { display: none; }
   .orbit-motion .poster-stack, .orbit-motion .waveform, .orbit-motion .signal-wave,
   .orbit-motion .profile-horizon, .orbit-motion .profile-plane { transform: none; }
   .orbit-motion .profile-orbit { transform: rotate(-27deg) scaleY(.42); }

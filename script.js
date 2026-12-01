@@ -19,7 +19,8 @@ root.classList.add("enhanced");
 
 let scrollFrame = 0;
 let activeSection = -1;
-const revealPositions = new WeakMap();
+let layout;
+const motionValues = new WeakMap();
 
 function clampProgress(value) {
   return Math.max(0, Math.min(1, value));
@@ -27,7 +28,7 @@ function clampProgress(value) {
 
 function smoothBetween(start, end, value) {
   const progress = clampProgress((value - start) / (end - start));
-  return progress * progress * (3 - 2 * progress);
+  return progress ** 3 * (progress * (progress * 6 - 15) + 10);
 }
 
 function mix(start, end, progress) {
@@ -36,44 +37,58 @@ function mix(start, end, progress) {
 
 function layoutBounds(element) {
   // Use layout coordinates so an animated transform cannot feed back into its own timing.
-  let top = -scrollY;
+  let top = 0;
   for (let node = element; node; node = node.offsetParent) {
     top += node.offsetTop + (node.offsetParent?.clientTop ?? 0);
   }
   return { top, height: element.offsetHeight };
 }
 
-function measureReveals(navigationHeight) {
-  return Array.from(revealItems, (element) => {
-    const { top, height } = layoutBounds(element);
-    const distance = Math.min(innerHeight * 0.28, Math.max(64, height * 0.38));
-    const fromBottom = smoothBetween(0, distance, innerHeight - top);
-    const fromTop = smoothBetween(0, distance, top + height - navigationHeight);
+function measureLayout() {
+  const bounds = new Map();
+  for (const element of new Set([...navTargets, ...revealItems, ...orbitScenes])) {
+    bounds.set(element, layoutBounds(element));
+  }
+  return {
+    bounds,
+    ringPath: measureRingPath(),
+    navigationHeight: header.offsetHeight,
+    heroHeight: Math.max(1, hero.offsetHeight),
+    viewportHeight: Math.max(1, innerHeight),
+    maxScroll: document.documentElement.scrollHeight - innerHeight,
+  };
+}
+
+function setMotionValue(element, name, value) {
+  let values = motionValues.get(element);
+  if (!values) {
+    values = {};
+    motionValues.set(element, values);
+  }
+  if (values[name] === value) return;
+  element.style.setProperty(name, value);
+  values[name] = value;
+}
+
+function renderReveals(geometry, y) {
+  const { bounds, heroHeight, navigationHeight, viewportHeight } = geometry;
+  for (const element of revealItems) {
+    const { top, height } = bounds.get(element);
+    const distance = Math.min(viewportHeight * 0.34, Math.max(78, height * 0.42));
+    const fromBottom = smoothBetween(0, distance, viewportHeight - top + y);
+    const fromTop = smoothBetween(0, distance, top + height - y - navigationHeight);
     const progress = Math.min(fromBottom, fromTop);
-    const shift = (1 - progress) * (fromBottom <= fromTop ? 1 : -1);
-    return { element, progress: progress.toFixed(3), shift: shift.toFixed(3) };
-  });
+    // The difference stays continuous if the two reveal bands overlap on short screens.
+    const shift = Math.abs(fromTop - fromBottom) < 0.0005 ? 0 : fromTop - fromBottom;
+    setMotionValue(element, "--reveal-progress", progress.toFixed(3));
+    setMotionValue(element, "--reveal-shift", shift.toFixed(3));
+  }
+  const heroProgress = 1 - smoothBetween(heroHeight * 0.12, heroHeight * 0.72, y);
+  setMotionValue(hero, "--hero-reveal", heroProgress.toFixed(3));
 }
 
-function renderReveals(frames, heroProgress) {
-  if (heroProgress === null) {
-    root.classList.remove("motion");
-    return;
-  }
-
-  for (const { element, progress, shift } of frames) {
-    const previous = revealPositions.get(element);
-    if (previous?.progress === progress && previous.shift === shift) continue;
-    element.style.setProperty("--reveal-progress", progress);
-    element.style.setProperty("--reveal-shift", shift);
-    revealPositions.set(element, { progress, shift });
-  }
-  hero.style.setProperty("--hero-reveal", heroProgress.toFixed(3));
-  root.classList.add("motion");
-}
-
-function measureRingFlight() {
-  if (reducedMotion.matches || !opening || !heroVisual || !ring || !partxPreview) return null;
+function measureRingPath() {
+  if (!opening || !heroVisual || !ring || !partxPreview) return null;
 
   const stage = opening.getBoundingClientRect();
   const source = heroVisual.getBoundingClientRect();
@@ -84,80 +99,75 @@ function measureRingFlight() {
   const destinationY = destination.top + destination.height / 2;
   const start = Math.max(0, sourceY + scrollY - innerHeight * 0.6);
   const end = Math.max(start + innerHeight * 0.34, destinationY + scrollY - innerHeight * 0.53);
-  const phase = clampProgress((scrollY - start) / (end - start));
-
-  // Track the page's vertical travel while guiding the ring between real layout anchors.
-  const slide = smoothBetween(0.08, 0.96, phase);
-  const landing = smoothBetween(0.48, 1, phase);
-  const crest = Math.sin(Math.PI * phase);
-  const narrow = narrowLayout.matches;
   return {
-    x: mix(source.left + source.width / 2, destination.left + destination.width / 2, slide) - stage.left,
-    y: mix(sourceY, destinationY, phase) - stage.top - crest * innerHeight * (narrow ? 0.045 : 0.075),
-    size: mix(source.width, Math.min(source.width * 0.85, destination.width * 0.96), landing),
-    scale: 1 + crest * (narrow ? -0.17 : 0.12) - landing * 0.13,
-    turn: slide * 38 - crest * 5,
-    squash: 1 - landing * 0.58,
-    opacity: (1 - smoothBetween(narrow ? 0.43 : 0.56, 0.96, phase)) * (1 - crest * (narrow ? 0.24 : 0.06)),
-    cut: smoothBetween(0.56, 0.88, phase),
+    start,
+    end,
+    fromX: source.left + source.width / 2 - stage.left,
+    fromY: sourceY - stage.top,
+    toX: destination.left + destination.width / 2 - stage.left,
+    toY: destinationY - stage.top,
+    startSize: source.width,
+    endSize: Math.min(source.width * 0.85, destination.width * 0.96),
   };
 }
 
-function renderRingFlight(frame) {
-  if (frame) {
-    ring.style.setProperty("--ring-x", `${frame.x.toFixed(2)}px`);
-    ring.style.setProperty("--ring-y", `${frame.y.toFixed(2)}px`);
-    ring.style.setProperty("--ring-size", `${frame.size.toFixed(2)}px`);
-    ring.style.setProperty("--ring-scale", frame.scale.toFixed(4));
-    ring.style.setProperty("--ring-turn", `${frame.turn.toFixed(2)}deg`);
-    ring.style.setProperty("--ring-squash", frame.squash.toFixed(4));
-    ring.style.setProperty("--ring-opacity", frame.opacity.toFixed(4));
-    partxPreview.style.setProperty("--partx-cut", frame.cut.toFixed(4));
-  }
-  root.classList.toggle("cinema", Boolean(frame));
+function renderRingFlight(path, y, viewportHeight) {
+  const phase = clampProgress((y - path.start) / (path.end - path.start));
+  // Track the page's vertical travel while guiding the ring between real layout anchors.
+  const slide = smoothBetween(0.08, 0.96, phase);
+  const landing = smoothBetween(0.48, 1, phase);
+  const crest = Math.sin(Math.PI * phase) ** 2;
+  const narrow = narrowLayout.matches;
+  const ringX = mix(path.fromX, path.toX, slide);
+  const ringY = mix(path.fromY, path.toY, phase) - crest * viewportHeight * (narrow ? 0.045 : 0.075);
+  const flightScale = 1 + crest * (narrow ? -0.17 : 0.12) - landing * 0.13;
+  const fitScale = mix(1, path.endSize / path.startSize, landing);
+  const opacity = (1 - smoothBetween(narrow ? 0.43 : 0.56, 0.96, phase)) * (1 - crest * (narrow ? 0.24 : 0.06));
+  const cut = smoothBetween(0.53, 0.9, phase);
+  const flare = smoothBetween(0.46, 0.73, phase) * (1 - smoothBetween(0.73, 0.98, phase));
+
+  setMotionValue(ring, "--ring-x", `${ringX.toFixed(2)}px`);
+  setMotionValue(ring, "--ring-y", `${ringY.toFixed(2)}px`);
+  setMotionValue(ring, "--ring-size", `${path.startSize.toFixed(2)}px`);
+  setMotionValue(ring, "--ring-scale", (flightScale * fitScale).toFixed(4));
+  setMotionValue(ring, "--ring-turn", `${(slide * 38 - crest * 5).toFixed(2)}deg`);
+  setMotionValue(ring, "--ring-squash", (1 - landing * 0.58).toFixed(4));
+  setMotionValue(ring, "--ring-opacity", opacity.toFixed(4));
+  setMotionValue(partxPreview, "--partx-cut", cut.toFixed(4));
+  setMotionValue(partxPreview, "--handoff-flare", flare.toFixed(3));
 }
 
-function measureOrbitScenes() {
-  if (reducedMotion.matches) return [];
-
-  return orbitScenes.map((scene) => {
-    const { top, height } = layoutBounds(scene);
-    const travel = innerHeight * 0.73 + Math.min(height, innerHeight) * 0.42;
-    const progress = clampProgress((innerHeight * 0.96 - top) / Math.max(1, travel));
-    return { scene, progress };
-  });
-}
-
-function renderOrbitScenes(frames) {
-  root.classList.toggle("orbit-motion", frames.length > 0);
-  for (const { scene, progress } of frames) {
-    scene.style.setProperty("--orbit-progress", progress.toFixed(3));
-    scene.style.setProperty("--orbit-drift", `${((0.5 - progress) * 72).toFixed(1)}px`);
-    scene.style.setProperty("--orbit-line", smoothBetween(0.16, 0.91, progress).toFixed(3));
+function renderOrbitScenes(geometry, y) {
+  const { bounds, viewportHeight } = geometry;
+  for (const scene of orbitScenes) {
+    const { top, height } = bounds.get(scene);
+    const travel = viewportHeight * 0.73 + Math.min(height, viewportHeight) * 0.42;
+    const progress = clampProgress((viewportHeight * 0.96 - top + y) / travel);
+    setMotionValue(scene, "--orbit-progress", progress.toFixed(3));
+    setMotionValue(scene, "--orbit-drift", `${((0.5 - progress) * 72).toFixed(1)}px`);
+    setMotionValue(scene, "--orbit-line", smoothBetween(0.16, 0.91, progress).toFixed(3));
   }
 }
 
 function updateScroll() {
   scrollFrame = 0;
-  const maxScroll = root.scrollHeight - innerHeight;
-  const progress = maxScroll > 0 ? clampProgress(scrollY / maxScroll) : 0;
-  const navigationHeight = header.offsetHeight;
-  const offset = navigationHeight + 100;
-  let nextSection = navTargets.findLastIndex((section) => section.getBoundingClientRect().top <= offset);
+  layout ??= measureLayout();
+  const y = scrollY;
+  const { bounds, ringPath, maxScroll, navigationHeight, viewportHeight } = layout;
+  const progress = maxScroll > 0 ? clampProgress(y / maxScroll) : 0;
+  let nextSection = navTargets.findLastIndex((section) => bounds.get(section).top <= y + navigationHeight + 100);
   if (progress >= 0.995) nextSection = navTargets.length - 1;
 
-  const flight = measureRingFlight();
-  const scenes = measureOrbitScenes();
   const motionEnabled = !reducedMotion.matches;
-  const reveals = motionEnabled ? measureReveals(navigationHeight) : [];
-  const heroHeight = Math.max(1, hero.offsetHeight);
-  const heroProgress = motionEnabled
-    ? 1 - smoothBetween(heroHeight * 0.12, heroHeight * 0.72, scrollY)
-    : null;
-  root.style.setProperty("--scroll-progress", progress);
-  renderRingFlight(flight);
-  renderOrbitScenes(scenes);
-  renderReveals(reveals, heroProgress);
+  setMotionValue(root, "--scroll-progress", progress.toFixed(4));
+  if (motionEnabled) {
+    renderReveals(layout, y);
+    renderOrbitScenes(layout, y);
+    if (ringPath) renderRingFlight(ringPath, y, viewportHeight);
+  }
+  root.classList.toggle("motion", motionEnabled);
+  root.classList.toggle("orbit-motion", motionEnabled && orbitScenes.length > 0);
+  root.classList.toggle("cinema", motionEnabled && Boolean(ringPath));
 
   if (nextSection !== activeSection) {
     navLinks[activeSection]?.removeAttribute("aria-current");
@@ -170,19 +180,28 @@ function requestScrollUpdate() {
   if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScroll);
 }
 
+function invalidateLayout() {
+  layout = null;
+  requestScrollUpdate();
+}
+
 window.addEventListener("scroll", requestScrollUpdate, { passive: true });
-window.addEventListener("resize", requestScrollUpdate);
+window.addEventListener("resize", invalidateLayout);
+window.addEventListener("pageshow", invalidateLayout);
 reducedMotion.addEventListener("change", requestScrollUpdate);
 if ("ResizeObserver" in window && opening) {
-  const stageObserver = new ResizeObserver(requestScrollUpdate);
+  const stageObserver = new ResizeObserver(invalidateLayout);
   stageObserver.observe(opening);
+  stageObserver.observe(header);
+  stageObserver.observe(hero);
+  if (partxPreview) stageObserver.observe(partxPreview);
 }
 requestScrollUpdate();
 
 function setMenuOpen(open) {
   menuButton.setAttribute("aria-expanded", String(open));
   menu.classList.toggle("is-open", open);
-  requestScrollUpdate();
+  invalidateLayout();
 }
 
 menuButton.addEventListener("click", () => {
@@ -220,12 +239,16 @@ const tabs = panels.map((panel) => {
 });
 
 function selectRole(index) {
+  setMotionValue(tabList, "--role-index", index);
+  setMotionValue(tabList, "--role-column", index % 2);
+  setMotionValue(tabList, "--role-row", Math.floor(index / 2));
   tabs.forEach((tab, tabIndex) => {
     const selected = index === tabIndex;
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
     panels[tabIndex].hidden = !selected;
   });
+  invalidateLayout();
 }
 
 tabList.setAttribute("role", "tablist");
